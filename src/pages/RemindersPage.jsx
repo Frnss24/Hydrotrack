@@ -18,6 +18,12 @@ import {
   buildReminderSchedule,
   showHydroNotification,
 } from '../utils/reminderSchedule';
+import {
+  subscribeToWebPush,
+  syncPushSchedule,
+  unsubscribeFromWebPush,
+  sendTestWebPush,
+} from '../services/pushService';
 
 export default function RemindersPage() {
   const [settings, setSettings] = useState(loadReminderSettings);
@@ -35,7 +41,10 @@ export default function RemindersPage() {
 
   useEffect(() => {
     saveReminderSettings(settings);
-  }, [settings]);
+    if (settings.enabled && notifStatus === 'granted') {
+      syncPushSchedule(settings).catch(() => {});
+    }
+  }, [settings, notifStatus]);
 
   const schedule = useMemo(
     () => buildReminderSchedule(settings, profile.dailyTargetMl || 2100),
@@ -53,12 +62,21 @@ export default function RemindersPage() {
       const perm = await Notification.requestPermission();
       setNotifStatus(perm);
       if (perm === 'granted') {
-        setSettings((prev) => ({ ...prev, enabled: true }));
-        await showHydroNotification(
-          'Pengingat HydroTrack Aktif',
-          `Jadwal minum setiap ${settings.intervalMinutes} menit sudah diaktifkan.`
-        );
-        setToast('Pengingat notifikasi berhasil diaktifkan!');
+        const nextSettings = { ...settings, enabled: true };
+        setSettings(nextSettings);
+        try {
+          await subscribeToWebPush(nextSettings);
+          await sendTestWebPush();
+          setToast(
+            'Web Push aktif! Notifikasi akan tetap masuk meski tab atau aplikasi ditutup.'
+          );
+        } catch {
+          await showHydroNotification(
+            'Pengingat HydroTrack Aktif',
+            `Jadwal minum setiap ${settings.intervalMinutes} menit sudah diaktifkan.`
+          );
+          setToast('Pengingat lokal aktif (server push belum terhubung).');
+        }
       } else {
         setToast(
           'Izin notifikasi diblokir browser. Izinkan notifikasi lewat ikon gembok di address bar.'
@@ -66,9 +84,10 @@ export default function RemindersPage() {
       }
     } else {
       setSettings((prev) => ({ ...prev, enabled: false }));
+      unsubscribeFromWebPush().catch(() => {});
       setToast('Pengingat notifikasi dinonaktifkan.');
     }
-    setTimeout(() => setToast(''), 3500);
+    setTimeout(() => setToast(''), 3800);
   };
 
   const handleTestNotification = async () => {
@@ -85,15 +104,23 @@ export default function RemindersPage() {
     }
 
     if (perm === 'granted') {
-      const sent = await showHydroNotification(
-        'Tes Pengingat HydroTrack',
-        `Jangan lupa minum ${schedule[0]?.amountMl || 250} ml air putih sekarang.`
-      );
-      setToast(
-        sent
-          ? 'Notifikasi dikirim! Jika tidak muncul di macOS, cek System Settings > Notifications > Brave/Chrome.'
-          : 'Gagal mengirim notifikasi pada browser ini.'
-      );
+      try {
+        await subscribeToWebPush({ ...settings, enabled: true });
+        await sendTestWebPush();
+        setToast(
+          'Web Push dikirim dari server! Notifikasi ini tetap bekerja walau web ditutup.'
+        );
+      } catch {
+        const sent = await showHydroNotification(
+          'Tes Pengingat HydroTrack',
+          `Jangan lupa minum ${schedule[0]?.amountMl || 250} ml air putih sekarang.`
+        );
+        setToast(
+          sent
+            ? 'Notifikasi lokal dikirim! Jalankan server API agar Web Push background aktif.'
+            : 'Gagal mengirim notifikasi pada browser ini.'
+        );
+      }
     } else {
       setToast(
         'Izin notifikasi belum aktif atau diblokir. Klik ikon gembok di address bar browser untuk mengizinkan.'
