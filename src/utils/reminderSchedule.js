@@ -8,13 +8,20 @@ export const DEFAULT_REMINDER_SETTINGS = {
   wakeTime: '07:00',
   sleepTime: '22:00',
   intervalMinutes: 90,
+  customTimes: [],
 }
 
 export function loadReminderSettings() {
   try {
     const raw = localStorage.getItem(REMINDER_STORAGE_KEY)
     return raw
-      ? { ...DEFAULT_REMINDER_SETTINGS, ...JSON.parse(raw) }
+      ? {
+          ...DEFAULT_REMINDER_SETTINGS,
+          ...JSON.parse(raw),
+          customTimes: Array.isArray(JSON.parse(raw)?.customTimes)
+            ? JSON.parse(raw).customTimes
+            : [],
+        }
       : DEFAULT_REMINDER_SETTINGS
   } catch {
     return DEFAULT_REMINDER_SETTINGS
@@ -47,29 +54,45 @@ export function buildReminderSchedule(settings, targetMl = 2100) {
   const step = Math.max(30, Number(settings.intervalMinutes) || 90)
   const endMin = sleepMin > wakeMin ? sleepMin : wakeMin + 14 * 60
 
-  const slots = []
+  const slotMap = new Map()
   for (let t = wakeMin; t <= endMin; t += step) {
-    slots.push(t)
+    slotMap.set(t, { min: t, isCustom: false })
   }
-  if (slots.length === 0) slots.push(wakeMin)
 
-  const perSessionMl = Math.round(targetMl / slots.length)
+  if (Array.isArray(settings.customTimes)) {
+    settings.customTimes.forEach((timeStr) => {
+      if (typeof timeStr === 'string' && timeStr.includes(':')) {
+        const min = toMinutes(timeStr)
+        slotMap.set(min, { min, isCustom: true })
+      }
+    })
+  }
+
+  if (slotMap.size === 0) {
+    slotMap.set(wakeMin, { min: wakeMin, isCustom: false })
+  }
+
+  const sortedSlots = Array.from(slotMap.values()).sort((a, b) => a.min - b.min)
+  const perSessionMl = Math.round(targetMl / sortedSlots.length)
   const now = new Date()
   const nowMin = now.getHours() * 60 + now.getMinutes()
 
-  return slots.map((min, idx) => ({
-    id: idx,
-    time: formatMinutes(min),
-    minutes: min,
+  return sortedSlots.map((slot, idx) => ({
+    id: `${slot.min}-${slot.isCustom ? 'custom' : 'auto'}`,
+    time: formatMinutes(slot.min),
+    minutes: slot.min,
     amountMl: perSessionMl,
-    label:
-      idx === 0
+    isCustom: slot.isCustom,
+    label: slot.isCustom
+      ? 'Pengingat Custom'
+      : idx === 0
         ? 'Minum Setelah Bangun'
-        : idx === slots.length - 1
+        : idx === sortedSlots.length - 1
           ? 'Sesi Sebelum Tidur'
           : 'Sesi Hidrasi Berkala',
-    isPast: min < nowMin,
-    isNext: min >= nowMin && (idx === 0 || slots[idx - 1] < nowMin),
+    isPast: slot.min < nowMin,
+    isNext:
+      slot.min >= nowMin && (idx === 0 || sortedSlots[idx - 1].min < nowMin),
   }))
 }
 

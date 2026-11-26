@@ -9,6 +9,8 @@ import {
   Moon,
   Sparkles,
   AlertCircle,
+  Plus,
+  X,
 } from 'lucide-react';
 import { getUserProfile, PROFILE_EVENT } from '../services/userService';
 import {
@@ -32,6 +34,7 @@ export default function RemindersPage() {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
   const [toast, setToast] = useState('');
+  const [customTimeInput, setCustomTimeInput] = useState('12:30');
 
   useEffect(() => {
     const syncProfile = () => setProfile(getUserProfile());
@@ -127,6 +130,30 @@ export default function RemindersPage() {
       );
     }
     setTimeout(() => setToast(''), 4000);
+  };
+
+  const handleAddCustomTime = (e) => {
+    e.preventDefault();
+    if (!customTimeInput) return;
+    const current = settings.customTimes || [];
+    if (current.includes(customTimeInput)) {
+      setToast(`Jam ${customTimeInput} sudah ada di daftar custom.`);
+      setTimeout(() => setToast(''), 2500);
+      return;
+    }
+    setSettings((prev) => ({
+      ...prev,
+      customTimes: [...(prev.customTimes || []), customTimeInput].sort(),
+    }));
+    setToast(`Pengingat custom ${customTimeInput} WIB ditambahkan!`);
+    setTimeout(() => setToast(''), 2500);
+  };
+
+  const handleRemoveCustomTime = (timeToRemove) => {
+    setSettings((prev) => ({
+      ...prev,
+      customTimes: (prev.customTimes || []).filter((t) => t !== timeToRemove),
+    }));
   };
 
   return (
@@ -246,6 +273,49 @@ export default function RemindersPage() {
             ))}
           </div>
         </div>
+
+        {/* Custom Reminder Times */}
+        <div className="pt-2 border-t border-sky-50 space-y-2.5">
+          <label className="block text-xs font-semibold text-slate-500">
+            Pengingat Jam Custom (Tambahan)
+          </label>
+          <form onSubmit={handleAddCustomTime} className="flex items-center gap-2">
+            <input
+              type="time"
+              value={customTimeInput}
+              onChange={(e) => setCustomTimeInput(e.target.value)}
+              className="flex-1 px-3.5 py-2 rounded-xl border border-sky-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Tambah Jam
+            </button>
+          </form>
+
+          {(settings.customTimes || []).length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {settings.customTimes.map((time) => (
+                <span
+                  key={time}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold"
+                >
+                  {time} WIB
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustomTime(time)}
+                    aria-label={`Hapus pengingat ${time}`}
+                    className="text-sky-400 hover:text-rose-500 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Daily Schedule Timeline */}
@@ -294,6 +364,11 @@ export default function RemindersPage() {
                     <span className="font-bold text-slate-800 text-sm sm:text-base">
                       {slot.time} WIB
                     </span>
+                    {slot.isCustom && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded-full">
+                        Custom
+                      </span>
+                    )}
                     {slot.isNext && (
                       <span className="text-[10px] font-bold uppercase tracking-wider bg-sky-600 text-white px-2 py-0.5 rounded-full">
                         Berikutnya

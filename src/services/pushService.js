@@ -43,6 +43,7 @@ export async function subscribeToWebPush(settings) {
     wake_time: settings.wakeTime,
     sleep_time: settings.sleepTime,
     interval_minutes: settings.intervalMinutes,
+    custom_times: settings.customTimes || [],
     timezone_offset: new Date().getTimezoneOffset(),
     enabled: true,
   })
@@ -62,6 +63,7 @@ export async function syncPushSchedule(settings) {
     wake_time: settings.wakeTime,
     sleep_time: settings.sleepTime,
     interval_minutes: settings.intervalMinutes,
+    custom_times: settings.customTimes || [],
     timezone_offset: new Date().getTimezoneOffset(),
     enabled: settings.enabled,
   })
