@@ -1,5 +1,8 @@
-import webpush from "web-push";
+import { createRequire } from "module";
 import { PushModel } from "../models/pushModel.js";
+
+const require = createRequire(import.meta.url);
+const webpush = require("web-push");
 
 const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY?.trim();
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY?.trim();
