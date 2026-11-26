@@ -42,7 +42,19 @@ function findMatchingSlot(sub) {
   const endMin = sleepMin > wakeMin ? sleepMin : wakeMin + 14 * 60;
   const { dateKey, minutesOfDay } = getLocalTimeInfo(sub.timezone_offset);
 
+  const slotMinutes = new Set();
   for (let t = wakeMin; t <= endMin; t += step) {
+    slotMinutes.add(t % (24 * 60));
+  }
+  if (Array.isArray(sub.custom_times)) {
+    sub.custom_times.forEach((timeStr) => {
+      if (typeof timeStr === "string" && timeStr.includes(":")) {
+        slotMinutes.add(toMinutes(timeStr) % (24 * 60));
+      }
+    });
+  }
+
+  for (const t of slotMinutes) {
     // Match within a 5-minute window after scheduled slot so cron intervals don't miss it
     if (minutesOfDay >= t && minutesOfDay < t + 5) {
       const h = Math.floor(t / 60) % 24;
@@ -121,6 +133,7 @@ export const PushController = {
         wake_time,
         sleep_time,
         interval_minutes,
+        custom_times = [],
         timezone_offset,
         enabled = true,
       } = req.body;
@@ -140,6 +153,7 @@ export const PushController = {
         wake_time,
         sleep_time,
         interval_minutes,
+        custom_times,
         timezone_offset,
         enabled,
       });
