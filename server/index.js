@@ -5,6 +5,8 @@ import { isDatabaseConfigured } from "./config/db.js";
 import categoryRoutes from "./routes/categoryRoutes.js";
 import beverageRoutes from "./routes/beverageRoutes.js";
 import logRoutes from "./routes/logRoutes.js";
+import pushRoutes from "./routes/pushRoutes.js";
+import { runScheduledPushCheck } from "./controllers/pushController.js";
 
 dotenv.config();
 
@@ -19,7 +21,7 @@ app.get("/api", (req, res) => {
     version: "1.0.0",
     database: "Neon PostgreSQL",
     databaseConfigured: isDatabaseConfigured,
-    endpoints: ["/api/categories", "/api/beverages", "/api/logs"],
+    endpoints: ["/api/categories", "/api/beverages", "/api/logs", "/api/push"],
   });
 });
 
@@ -37,11 +39,15 @@ app.use("/api", (req, res, next) => {
 app.use("/api/categories", categoryRoutes);
 app.use("/api/beverages", beverageRoutes);
 app.use("/api/logs", logRoutes);
+app.use("/api/push", pushRoutes);
 
 const port = process.env.PORT || 3000;
 if (process.env.NODE_ENV !== "production") {
   app.listen(port, () => {
     console.log(`HydroTrack API running on http://localhost:${port}`);
+    setInterval(() => {
+      runScheduledPushCheck().catch(() => {});
+    }, 60 * 1000);
   });
 }
 
