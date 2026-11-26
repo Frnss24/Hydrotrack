@@ -1,16 +1,21 @@
 import webpush from "web-push";
 import { PushModel } from "../models/pushModel.js";
 
-const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
-const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || "mailto:hydrotrack@example.com";
+const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY?.trim();
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY?.trim();
+const VAPID_SUBJECT = (process.env.VAPID_SUBJECT || "mailto:hydrotrack@example.com").trim();
 
-export const isWebPushConfigured = Boolean(
+export let isWebPushConfigured = Boolean(
   VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY
 );
 
 if (isWebPushConfigured) {
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  try {
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  } catch (err) {
+    console.error("Failed to initialize VAPID details:", err.message);
+    isWebPushConfigured = false;
+  }
 }
 
 function toMinutes(timeStr) {
