@@ -8,10 +8,12 @@ self.skipWaiting()
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
-// 2. Caching request API (/api/*) dengan strategi NetworkFirst:
-// ambil data terbaru dari server dulu; jika offline, pakai salinan cache maksimal 24 jam
+// 2. Caching request API katalog (/api/beverages & /api/categories) dengan NetworkFirst:
+// /api/logs dibiarkan NetworkOnly agar sinkronisasi offline di logService.js tidak tertimpa cache lama
 registerRoute(
-  ({ url }) => url.pathname.startsWith('/api/'),
+  ({ url }) =>
+    url.pathname.startsWith('/api/beverages') ||
+    url.pathname.startsWith('/api/categories'),
   new NetworkFirst({
     cacheName: 'hydrotrack-api-cache',
     plugins: [

@@ -10,10 +10,14 @@ import { getUserProfile } from '../services/userService'
 import logService from '../services/logService'
 
 export function useGlobalAppEffects() {
-  // 1. Auto-sync offline pending logs whenever connection returns
+  // 1. Auto-sync offline pending logs whenever connection returns or app starts
   useEffect(() => {
+    logService.syncPendingLogs()
     const handleOnline = () => {
       logService.syncPendingLogs()
+      setTimeout(() => {
+        logService.syncPendingLogs()
+      }, 2000)
     }
     window.addEventListener('online', handleOnline)
     return () => window.removeEventListener('online', handleOnline)

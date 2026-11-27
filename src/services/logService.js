@@ -24,62 +24,88 @@ export const writeLocalLogs = (logs) => {
   }
 }
 
+const isOffline = () =>
+  typeof navigator !== 'undefined' && navigator.onLine === false
+
+const isPendingItem = (item) =>
+  Boolean(item?.pendingSync) || String(item?.id || '').startsWith('local-log-')
+
 class LogService {
+  constructor() {
+    this.syncingPromise = null
+  }
+
   // Mengirim ulang catatan yang tersimpan lokal saat offline ke Neon DB ketika internet kembali
   async syncPendingLogs() {
-    const current = readLocalLogs()
-    const pending = current.filter(
-      (item) => item.pendingSync || String(item.id).startsWith('local-log-'),
-    )
-    if (pending.length === 0) return 0
+    if (isOffline()) return 0
+    if (this.syncingPromise) return this.syncingPromise
 
-    let syncedCount = 0
-    let nextLogs = [...current]
+    this.syncingPromise = (async () => {
+      const current = readLocalLogs()
+      const pending = current.filter(isPendingItem)
+      if (pending.length === 0) return 0
 
-    for (const item of pending) {
-      try {
-        const res = await apiClient.post('/api/logs', {
-          user_identifier: item.user_identifier || getUserIdentifier(),
-          beverage_name: item.beverage_name,
-          category: item.category,
-          amount_ml: item.amount_ml,
-          consumed_at: item.consumed_at,
-          mood: item.mood,
-          notes: item.notes,
-        })
-        const created = res?.data || res
-        nextLogs = nextLogs.map((l) =>
-          String(l.id) === String(item.id) ? created : l,
-        )
-        syncedCount += 1
-      } catch {
-        break // still offline
+      let syncedCount = 0
+      let nextLogs = [...current]
+
+      for (const item of pending) {
+        try {
+          const res = await apiClient.post('/api/logs', {
+            user_identifier: item.user_identifier || getUserIdentifier(),
+            beverage_name: item.beverage_name,
+            category: item.category,
+            amount_ml: item.amount_ml,
+            consumed_at: item.consumed_at,
+            mood: item.mood,
+            notes: item.notes,
+          })
+          const created = res?.data || res
+          nextLogs = nextLogs.map((l) =>
+            String(l.id) === String(item.id) ? created : l,
+          )
+          syncedCount += 1
+        } catch {
+          break // masih belum bisa menjangkau server
+        }
       }
-    }
 
-    if (syncedCount > 0) {
-      writeLocalLogs(nextLogs)
+      if (syncedCount > 0) {
+        writeLocalLogs(nextLogs)
+      }
+      return syncedCount
+    })()
+
+    try {
+      return await this.syncingPromise
+    } finally {
+      this.syncingPromise = null
     }
-    return syncedCount
   }
 
   // Mengambil catatan milik perangkat ini dari API Neon (fallback ke cache lokal jika offline)
   async getAll() {
     const userId = getUserIdentifier()
+    if (isOffline()) {
+      return { success: true, data: readLocalLogs(), isLocal: true }
+    }
+
     try {
       await this.syncPendingLogs()
       const res = await apiClient.get('/api/logs', {
         params: { user_identifier: userId },
       })
-      const list = Array.isArray(res) ? res : res?.data || []
-      localStorage.setItem(getCacheKey(), JSON.stringify(list))
-      return { success: true, data: list, isLocal: false }
+      const serverList = Array.isArray(res) ? res : res?.data || []
+      // Pertahankan item lokal yang belum sempat tersinkron agar tidak hilang
+      const stillPending = readLocalLogs().filter(isPendingItem)
+      const merged = [...stillPending, ...serverList]
+      localStorage.setItem(getCacheKey(), JSON.stringify(merged))
+      return { success: true, data: merged, isLocal: false }
     } catch {
       return { success: true, data: readLocalLogs(), isLocal: true }
     }
   }
 
-  // Menyimpan catatan baru ke API Neon; jika offline, antrekan di localStorage dengan pendingSync: true
+  // Menyimpan catatan baru ke API Neon; jika offline, langsung antrekan di localStorage dengan pendingSync: true
   async create(payload) {
     const userId = getUserIdentifier()
     const fullPayload = {
@@ -88,31 +114,37 @@ class LogService {
       consumed_at: payload.consumed_at || new Date().toISOString(),
     }
 
-    try {
-      const res = await apiClient.post('/api/logs', fullPayload)
-      const created = res?.data || res
-      const current = readLocalLogs()
-      writeLocalLogs([created, ...current])
-      return { success: true, data: created }
-    } catch {
-      const localItem = {
-        ...fullPayload,
-        id: `local-log-${Date.now()}`,
-        pendingSync: true,
+    if (!isOffline()) {
+      try {
+        const res = await apiClient.post('/api/logs', fullPayload)
+        const created = res?.data || res
+        const current = readLocalLogs()
+        writeLocalLogs([created, ...current])
+        return { success: true, data: created }
+      } catch {
+        /* fallback ke antrean lokal di bawah */
       }
-      const current = readLocalLogs()
-      writeLocalLogs([localItem, ...current])
-      return { success: true, data: localItem, isLocal: true }
     }
+
+    const localItem = {
+      ...fullPayload,
+      id: `local-log-${Date.now()}`,
+      pendingSync: true,
+    }
+    const current = readLocalLogs()
+    writeLocalLogs([localItem, ...current])
+    return { success: true, data: localItem, isLocal: true }
   }
 
   async update(id, payload) {
-    try {
-      if (!String(id).startsWith('local-')) {
-        await apiClient.put(`/api/logs/${id}`, payload)
+    if (!isOffline()) {
+      try {
+        if (!String(id).startsWith('local-')) {
+          await apiClient.put(`/api/logs/${id}`, payload)
+        }
+      } catch {
+        /* fallback ke update lokal */
       }
-    } catch {
-      /* fallback to local cache update */
     }
     const current = readLocalLogs()
     const updated = current.map((item) =>
@@ -126,12 +158,14 @@ class LogService {
   }
 
   async remove(id) {
-    try {
-      if (!String(id).startsWith('local-')) {
-        await apiClient.delete(`/api/logs/${id}`)
+    if (!isOffline()) {
+      try {
+        if (!String(id).startsWith('local-')) {
+          await apiClient.delete(`/api/logs/${id}`)
+        }
+      } catch {
+        /* fallback ke hapus lokal */
       }
-    } catch {
-      /* fallback to local cache delete */
     }
     const current = readLocalLogs().filter(
       (item) => String(item.id) !== String(id),
