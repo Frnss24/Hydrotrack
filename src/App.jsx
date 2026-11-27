@@ -11,6 +11,7 @@ import BeveragesPage from './pages/BeveragesPage';
 import ProfileAboutPage from './pages/ProfileAboutPage';
 import LogDetail from './components/logs/LogDetail';
 import BeverageDetail from './components/beverages/BeverageDetail';
+import PullToRefresh from './components/common/PullToRefresh';
 import { useGlobalAppEffects } from './hooks/useReminderNotifications';
 import './App.css';
 
@@ -95,7 +96,9 @@ export default function App() {
         onOpenReminders={() => handleSelectTab('Reminders')}
       />
 
-      <main className="app-main">{renderContent()}</main>
+      <main className="app-main">
+        <PullToRefresh>{renderContent()}</PullToRefresh>
+      </main>
 
       <PWABadge />
 

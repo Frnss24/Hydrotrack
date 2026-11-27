@@ -22,6 +22,7 @@ body {
   color: var(--hydro-text);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   min-height: 100vh;
+  overscroll-behavior-y: contain;
   -webkit-font-smoothing: antialiased;
 }
 
