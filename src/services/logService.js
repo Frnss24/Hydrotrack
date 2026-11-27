@@ -25,6 +25,7 @@ export const writeLocalLogs = (logs) => {
 }
 
 class LogService {
+  // Mengirim ulang catatan yang tersimpan lokal saat offline ke Neon DB ketika internet kembali
   async syncPendingLogs() {
     const current = readLocalLogs()
     const pending = current.filter(
@@ -62,6 +63,7 @@ class LogService {
     return syncedCount
   }
 
+  // Mengambil catatan milik perangkat ini dari API Neon (fallback ke cache lokal jika offline)
   async getAll() {
     const userId = getUserIdentifier()
     try {
@@ -77,6 +79,7 @@ class LogService {
     }
   }
 
+  // Menyimpan catatan baru ke API Neon; jika offline, antrekan di localStorage dengan pendingSync: true
   async create(payload) {
     const userId = getUserIdentifier()
     const fullPayload = {

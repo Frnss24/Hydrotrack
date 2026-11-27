@@ -19,6 +19,8 @@ const generateUUID = () => {
   })
 }
 
+// Mengambil atau membuat 1 UUID unik perangkat di localStorage (pengganti login/akun)
+// agar data di database Neon tetap terpisah untuk setiap perangkat
 export const getUserIdentifier = () => {
   try {
     let userId = localStorage.getItem(USER_IDENTIFIER_KEY)

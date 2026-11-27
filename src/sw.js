@@ -3,10 +3,13 @@ import { registerRoute } from 'workbox-routing'
 import { NetworkFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 
+// 1. Aktivasi cepat & precaching aset utama (HTML, JS, CSS, ikon) agar aplikasi bisa dibuka saat offline
 self.skipWaiting()
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
+// 2. Caching request API (/api/*) dengan strategi NetworkFirst:
+// ambil data terbaru dari server dulu; jika offline, pakai salinan cache maksimal 24 jam
 registerRoute(
   ({ url }) => url.pathname.startsWith('/api/'),
   new NetworkFirst({
@@ -20,6 +23,8 @@ registerRoute(
   }),
 )
 
+// 3. Listener Web Push: membangunkan Service Worker & menampilkan notifikasi
+// meskipun tab atau aplikasi PWA sedang ditutup
 self.addEventListener('push', (event) => {
   let payload = {
     title: 'Waktunya Minum Air - HydroTrack',
@@ -47,6 +52,7 @@ self.addEventListener('push', (event) => {
   )
 })
 
+// 4. Listener klik notifikasi: menutup notifikasi lalu membuka atau memfokuskan tab HydroTrack
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const targetUrl = event.notification.data?.url || '/'

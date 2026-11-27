@@ -11,9 +11,11 @@ import { runScheduledPushCheck } from "./controllers/pushController.js";
 dotenv.config();
 
 const app = express();
+// Mengaktifkan CORS agar frontend PWA bisa mengakses API dan parsing body JSON
 app.use(cors());
 app.use(express.json());
 
+// Endpoint utama untuk mengecek status API dan koneksi database Neon
 app.get("/api", (req, res) => {
   res.json({
     success: true,
@@ -25,6 +27,7 @@ app.get("/api", (req, res) => {
   });
 });
 
+// Guard: mengembalikan 503 jika DATABASE_URL belum dikonfigurasi
 app.use("/api", (req, res, next) => {
   if (!isDatabaseConfigured) {
     return res.status(503).json({
@@ -36,11 +39,13 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+// Mendaftarkan seluruh route RESTful API (Kategori, Minuman, Catatan Air, dan Web Push)
 app.use("/api/categories", categoryRoutes);
 app.use("/api/beverages", beverageRoutes);
 app.use("/api/logs", logRoutes);
 app.use("/api/push", pushRoutes);
 
+// Menjalankan server lokal (di Vercel serverless tidak menjalankan app.listen)
 const port = process.env.PORT || 3000;
 if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
   app.listen(port, () => {

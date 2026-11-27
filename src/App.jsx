@@ -15,8 +15,10 @@ import { useGlobalAppEffects } from './hooks/useReminderNotifications';
 import './App.css';
 
 export default function App() {
+  // Menjalankan listener auto-sync offline dan scheduler notifikasi pengingat secara global
   useGlobalAppEffects();
   const [showSplash, setShowSplash] = useState(true);
+  // State navigasi 6 halaman utama & halaman detail (LogDetail / BeverageDetail)
   const [activeTab, setActiveTab] = useState('Dashboard');
   const [selectedLog, setSelectedLog] = useState(null);
   const [selectedBeverage, setSelectedBeverage] = useState(null);
@@ -37,6 +39,7 @@ export default function App() {
     setSelectedBeverage(bev);
   };
 
+  // Menentukan tampilan aktif: halaman detail didahulukan jika item list diklik
   const renderContent = () => {
     if (selectedLog) {
       return (

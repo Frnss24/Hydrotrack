@@ -1,6 +1,8 @@
 import { LogModel } from "../models/logModel.js";
 
+// Controller RESTful API untuk operasi CRUD catatan konsumsi air (hydration_logs)
 export const LogController = {
+  // GET /api/logs -> mengambil semua catatan berdasarkan user_identifier perangkat
   async getAll(req, res) {
     try {
       const data = await LogModel.getAll(req.query.user_identifier);
@@ -19,6 +21,7 @@ export const LogController = {
     }
   },
 
+  // POST /api/logs -> menyimpan catatan konsumsi air baru ke database Neon
   async create(req, res) {
     try {
       const payload = {
@@ -37,6 +40,7 @@ export const LogController = {
     }
   },
 
+  // PUT /api/logs/:id -> memperbarui jumlah air, mood, atau catatan yang sudah ada
   async update(req, res) {
     try {
       const data = await LogModel.update(req.params.id, req.body);
@@ -46,6 +50,7 @@ export const LogController = {
     }
   },
 
+  // DELETE /api/logs/:id -> menghapus catatan konsumsi air dari database Neon
   async remove(req, res) {
     try {
       const result = await LogModel.remove(req.params.id);

@@ -52,6 +52,7 @@ export const truncate = (str, max = 90) => {
   return str.slice(0, max).trimEnd() + '…'
 }
 
+// Menghitung indeks efektivitas hidrasi (%) berdasarkan jenis minuman
 export const getHydrationIndex = (beverageName = '', category = '') => {
   const text = `${beverageName} ${category}`.toLowerCase()
   if (text.includes('susu') || text.includes('milk')) return 115
@@ -64,6 +65,7 @@ export const getHydrationIndex = (beverageName = '', category = '') => {
   return 100
 }
 
+// Menghitung volume hidrasi efektif (ml) = volume asli x (indeks hidrasi / 100)
 export const getEffectiveHydrationMl = (log) => {
   const raw = Number(log?.amount_ml) || 0
   const index =
